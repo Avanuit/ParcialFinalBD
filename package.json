@@ -1,0 +1,14 @@
+{
+  "name": "etl-rock-events",
+  "version": "1.0.0",
+  "description": "ETL project — Parcial Practico Bases de Datos — Dataset C Rock",
+  "main": "etl.js",
+  "scripts": {
+    "upload": "node upload-raw-data.js",
+    "etl": "node etl.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^11.11.0",
+    "mysql2": "^3.6.1"
+  }
+}

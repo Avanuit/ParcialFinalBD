@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ETL — Rock Events</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0a;
+      --surface: #111111;
+      --surface-2: #1a1a1a;
+      --border: #2a2a2a;
+      --accent: #e8ff47;
+      --accent-dim: #c8dd3a;
+      --red: #ff4d4d;
+      --text: #f0f0f0;
+      --text-muted: #666;
+      --text-dim: #999;
+      --font-display: 'Bebas Neue', sans-serif;
+      --font-mono: 'DM Mono', monospace;
+      --font-body: 'DM Sans', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-weight: 300;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .grain {
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0.4;
+    }
+
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(10,10,10,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+    }
+
+    .nav-brand {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 0.25rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-links::-webkit-scrollbar { display: none; }
+
+    .nav-link {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      text-decoration: none;
+      padding: 0.35rem 0.75rem;
+      border-radius: 3px;
+      white-space: nowrap;
+      transition: color 0.2s, background 0.2s;
+    }
+
+    .nav-link:hover { color: var(--accent); background: rgba(232,255,71,0.06); }
+
+    .hero {
+      padding: 140px 2rem 80px;
+      max-width: 1100px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    .hero-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .hero-tag::before {
+      content: '';
+      width: 32px;
+      height: 1px;
+      background: var(--accent);
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: clamp(4rem, 10vw, 9rem);
+      line-height: 0.92;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-title span { color: var(--accent); }
+
+    .hero-sub {
+      font-size: 1rem;
+      color: var(--text-dim);
+      max-width: 520px;
+      line-height: 1.7;
+      margin-bottom: 2.5rem;
+    }
+
+    .hero-meta {
+      display: flex;
+      gap: 2rem;
+      flex-wrap: wrap;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .meta-label {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .meta-value {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+
+    .divider {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 2rem;
+      border-top: 1px solid var(--border);
+    }
+
+    section {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 5rem 2rem;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      gap: 1rem;
+      margin-bottom: 3rem;
+    }
+
+    .section-number {
+      font-family: var(--font-display);
+      font-size: 5rem;
+      line-height: 1;
+      color: var(--border);
+      user-select: none;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 2.5rem;
+      letter-spacing: 0.04em;
+    }
+
+    .section-title span {
+      color: var(--accent);
+    }
+
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 3rem;
+    }
+
+    .pipeline-step {
+      background: var(--surface);
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      transition: background 0.2s;
+    }
+
+    .pipeline-step:hover { background: var(--surface-2); }
+
+    .pipeline-icon {
+      font-family: var(--font-display);
+      font-size: 3rem;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .pipeline-label {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .pipeline-name {
+      font-size: 1.1rem;
+      font-weight: 500;
+    }
+
+    .pipeline-desc {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      line-height: 1.6;
+    }
+
+    .pipeline-cmd {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      background: rgba(232,255,71,0.06);
+      padding: 0.4rem 0.75rem;
+      border-radius: 3px;
+      border: 1px solid rgba(232,255,71,0.15);
+      margin-top: auto;
+      width: fit-content;
+    }
+
+    .findings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .finding-card {
+      background: var(--surface);
+      padding: 1.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      transition: background 0.2s;
+    }
+
+    .finding-card:hover { background: var(--surface-2); }
+
+    .finding-index {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .finding-title {
+      font-size: 0.95rem;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .finding-body {
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      line-height: 1.65;
+    }
+
+    .finding-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.25rem;
+    }
+
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 2px;
+      background: rgba(232,255,71,0.08);
+      color: var(--accent-dim);
+      border: 1px solid rgba(232,255,71,0.14);
+    }
+
+    .tag.red {
+      background: rgba(255,77,77,0.08);
+      color: var(--red);
+      border-color: rgba(255,77,77,0.14);
+    }
+
+    .decisions-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .decision-row {
+      background: var(--surface);
+      padding: 1.5rem 1.75rem;
+      display: grid;
+      grid-template-columns: 2.5rem 1fr auto;
+      gap: 1.25rem;
+      align-items: start;
+      transition: background 0.2s;
+    }
+
+    .decision-row:hover { background: var(--surface-2); }
+
+    .decision-num {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      color: var(--border);
+      line-height: 1;
+      padding-top: 0.1rem;
+    }
+
+    .decision-content { display: flex; flex-direction: column; gap: 0.4rem; }
+
+    .decision-title {
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+
+    .decision-body {
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      line-height: 1.65;
+    }
+
+    .decision-rule {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      padding: 0.75rem 1rem;
+      border-radius: 3px;
+      border-left: 2px solid var(--accent);
+      margin-top: 0.5rem;
+      line-height: 1.7;
+      white-space: pre-line;
+    }
+
+    .schema-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    .table-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+    .table-card-header {
+      background: var(--surface-2);
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .table-name {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--accent);
+    }
+
+    .table-badge {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 2px;
+      background: rgba(232,255,71,0.08);
+      color: var(--accent-dim);
+      border: 1px solid rgba(232,255,71,0.14);
+    }
+
+    .table-badge.bridge {
+      background: rgba(255,77,77,0.08);
+      color: var(--red);
+      border-color: rgba(255,77,77,0.14);
+    }
+
+    .table-fields {
+      padding: 0.75rem 0;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.4rem 1.25rem;
+      gap: 0.5rem;
+    }
+
+    .field-row:hover { background: var(--surface-2); }
+
+    .field-name {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .field-pk {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      color: var(--accent);
+      background: rgba(232,255,71,0.1);
+      padding: 0.1rem 0.3rem;
+      border-radius: 2px;
+    }
+
+    .field-fk {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      color: #7eb8ff;
+      background: rgba(126,184,255,0.1);
+      padding: 0.1rem 0.3rem;
+      border-radius: 2px;
+    }
+
+    .field-type {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .db-viewer {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    .db-table-section { display: flex; flex-direction: column; gap: 0.75rem; }
+
+    .db-table-label {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .db-table-name {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+    }
+
+    .db-load-btn {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      letter-spacing: 0.06em;
+      transition: all 0.2s;
+    }
+
+    .db-load-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .db-result {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      min-height: 60px;
+    }
+
+    .db-result table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 400px;
+    }
+
+    .db-result th {
+      background: var(--surface-2);
+      color: var(--text-muted);
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.6rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .db-result td {
+      padding: 0.55rem 1rem;
+      border-bottom: 1px solid rgba(42,42,42,0.5);
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .db-result tr:last-child td { border-bottom: none; }
+    .db-result tr:hover td { background: rgba(255,255,255,0.02); color: var(--text); }
+
+    .db-result .null-val { color: var(--text-muted); font-style: italic; }
+
+    .db-status {
+      padding: 1.5rem;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      text-align: center;
+    }
+
+    .firestore-section { display: flex; flex-direction: column; gap: 1rem; }
+
+    .firestore-controls {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 0.6rem 1.25rem;
+      border-radius: 3px;
+      border: 1px solid var(--accent);
+      background: rgba(232,255,71,0.08);
+      color: var(--accent);
+      cursor: pointer;
+      letter-spacing: 0.08em;
+      transition: all 0.2s;
+    }
+
+    .btn-primary:hover { background: rgba(232,255,71,0.16); }
+
+    .firestore-count {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .firestore-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+
+    .firestore-doc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      transition: border-color 0.2s;
+    }
+
+    .firestore-doc:hover { border-color: rgba(232,255,71,0.3); }
+
+    .firestore-doc-id {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      word-break: break-all;
+    }
+
+    .firestore-doc-tipo {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 2px;
+      width: fit-content;
+    }
+
+    .tipo-toque { background: rgba(232,255,71,0.1); color: var(--accent); }
+    .tipo-banda { background: rgba(126,184,255,0.1); color: #7eb8ff; }
+    .tipo-persona { background: rgba(255,179,71,0.1); color: #ffb347; }
+    .tipo-asistencia { background: rgba(180,130,255,0.1); color: #b482ff; }
+
+    .firestore-doc-id-campo {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .firestore-doc-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .firestore-field {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .firestore-field-key { color: var(--text-muted); }
+
+    .diagrams-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .diagram-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .diagram-card:hover { border-color: rgba(232,255,71,0.3); }
+
+    .diagram-img-wrap {
+      background: var(--surface-2);
+      padding: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 200px;
+    }
+
+    .diagram-img-wrap img {
+      max-width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      border-radius: 3px;
+    }
+
+    .diagram-img-placeholder {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    .diagram-footer {
+      padding: 1rem 1.25rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .diagram-label {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    .diagram-type {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 2px;
+      background: rgba(232,255,71,0.08);
+      color: var(--accent-dim);
+      border: 1px solid rgba(232,255,71,0.14);
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2.5rem 2rem;
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .footer-brand {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .footer-meta {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-align: right;
+      line-height: 1.7;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .fade-up { animation: fadeUp 0.5s ease both; }
+    .delay-1 { animation-delay: 0.1s; }
+    .delay-2 { animation-delay: 0.2s; }
+    .delay-3 { animation-delay: 0.3s; }
+
+    @media (max-width: 700px) {
+      .pipeline { grid-template-columns: 1fr; }
+      .section-number { font-size: 3rem; }
+      .section-title { font-size: 1.8rem; }
+      .decision-row { grid-template-columns: 2rem 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <nav>
+    <span class="nav-brand">ETL — ROCK EVENTS</span>
+    <div class="nav-links">
+      <a class="nav-link" href="#pipeline">Pipeline</a>
+      <a class="nav-link" href="#findings">Findings</a>
+      <a class="nav-link" href="#decisions">Decisions</a>
+      <a class="nav-link" href="#schema">Schema</a>
+      <a class="nav-link" href="#firestore">Firestore</a>
+      <a class="nav-link" href="#mysql">MySQL</a>
+      <a class="nav-link" href="#diagrams">Diagrams</a>
+    </div>
+  </nav>
+
+  <div class="hero fade-up">
+    <div class="hero-tag">Parcial Práctico — Bases de Datos</div>
+    <h1 class="hero-title">ROCK<br><span>EVENTS</span><br>ETL</h1>
+    <p class="hero-sub">
+      Extraction, transformation and loading pipeline from a heterogeneous NoSQL dataset
+      of local rock events in Bogotá into a normalized MySQL relational schema.
+    </p>
+    <div class="hero-meta">
+      <div class="meta-item">
+        <span class="meta-label">Dataset</span>
+        <span class="meta-value">Dataset C — Rock</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Source</span>
+        <span class="meta-value">Firestore / rawData</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Target</span>
+        <span class="meta-value">MySQL / rock_events_db</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Raw Records</span>
+        <span class="meta-value">20 documents</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Tables</span>
+        <span class="meta-value">6 tables</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <section id="pipeline">
+    <div class="section-header">
+      <span class="section-number">01</span>
+      <h2 class="section-title">ETL <span>Pipeline</span></h2>
+    </div>
+    <div class="pipeline">
+      <div class="pipeline-step">
+        <div class="pipeline-icon">E</div>
+        <div class="pipeline-label">Step 01</div>
+        <div class="pipeline-name">Extract</div>
+        <div class="pipeline-desc">
+          Reads all 20 raw documents from the Firestore collection rawData
+          using the Firebase Admin SDK. No transformation occurs at this stage.
+        </div>
+        <div class="pipeline-cmd">node upload-raw-data.js</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="pipeline-icon">T</div>
+        <div class="pipeline-label">Step 02</div>
+        <div class="pipeline-name">Transform</div>
+        <div class="pipeline-desc">
+          Deduplicates band aliases, splits venue fields, resolves age status
+          semantics and builds the relational structure from the flat documents.
+        </div>
+        <div class="pipeline-cmd">etl/transformer.js</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="pipeline-icon">L</div>
+        <div class="pipeline-label">Step 03</div>
+        <div class="pipeline-name">Load</div>
+        <div class="pipeline-desc">
+          Inserts the transformed data into MySQL using INSERT IGNORE for
+          idempotent execution. All foreign key constraints are respected.
+        </div>
+        <div class="pipeline-cmd">node etl.js</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <section id="findings">
+    <div class="section-header">
+      <span class="section-number">02</span>
+      <h2 class="section-title">Data Quality <span>Findings</span></h2>
+    </div>
+    <div class="findings-grid">
+      <div class="finding-card">
+        <div class="finding-index">HALLAZGO 01</div>
+        <div class="finding-title">Band duplicates by capitalization</div>
+        <div class="finding-body">
+          "Los Suziox" appears three times with different casing. All three share
+          año_fundacion 2002, confirming they are the same real-world entity.
+        </div>
+        <div class="finding-tags">
+          <span class="tag red">B001</span>
+          <span class="tag red">B002</span>
+          <span class="tag red">B003</span>
+          <span class="tag">DUPLICATE</span>
+        </div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-index">HALLAZGO 02</div>
+        <div class="finding-title">Field "edad" with five distinct types</div>
+        <div class="finding-body">
+          P001 has a valid integer, P002 has null, P003 has 0 (semantically invalid),
+          P004 has a string, and P005 has no field at all.
+        </div>
+        <div class="finding-tags">
+          <span class="tag">P001–P005</span>
+          <span class="tag red">TYPE INCONSISTENCY</span>
+        </div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-index">HALLAZGO 03</div>
+        <div class="finding-title">Multivalued array "bandas" in toque records</div>
+        <div class="finding-body">
+          Each toque contains an array of band names. MySQL cannot store
+          multivalued fields atomically — requires an M:N bridge table.
+        </div>
+        <div class="finding-tags">
+          <span class="tag">TQ001–TQ004</span>
+          <span class="tag">M:N RELATION</span>
+        </div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-index">HALLAZGO 04</div>
+        <div class="finding-title">Field "lugar" mixes venue name and city</div>
+        <div class="finding-body">
+          All four toque records concatenate venue name and city in a single
+          comma-separated string, preventing independent filtering.
+        </div>
+        <div class="finding-tags">
+          <span class="tag">TQ001–TQ004</span>
+          <span class="tag red">COMPOSITE FIELD</span>
+        </div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-index">HALLAZGO 05</div>
+        <div class="finding-title">Heterogeneous entity types in one collection</div>
+        <div class="finding-body">
+          The rawData array mixes toques (4), bandas (6), personas (5)
+          and asistencias (5) — four distinct entity types in one flat collection.
+        </div>
+        <div class="finding-tags">
+          <span class="tag">20 DOCS</span>
+          <span class="tag red">MIXED TYPES</span>
+        </div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-index">HALLAZGO 06</div>
+        <div class="finding-title">Implicit M:N between persons and events</div>
+        <div class="finding-body">
+          Asistencia records encode a many-to-many relationship: P001 attends
+          TQ001 and TQ003, requiring a proper bridge table.
+        </div>
+        <div class="finding-tags">
+          <span class="tag">AS001–AS005</span>
+          <span class="tag">M:N RELATION</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <section id="decisions">
+    <div class="section-header">
+      <span class="section-number">03</span>
+      <h2 class="section-title">Design <span>Decisions</span></h2>
+    </div>
+    <div class="decisions-list">
+      <div class="decision-row">
+        <div class="decision-num">1</div>
+        <div class="decision-content">
+          <div class="decision-title">Canonicalization of "Los Suziox" aliases</div>
+          <div class="decision-body">
+            B001 is kept as the canonical record. B002 and B003 are discarded in MySQL.
+            Any band reference in event arrays is normalized to lowercase before lookup
+            and resolved to band_id B001.
+          </div>
+          <div class="decision-rule">Transformation rule:
+rawName.trim().toLowerCase() → lookup in BAND_CANONICAL_MAP → canonical band_id</div>
+        </div>
+        <span class="tag">DEDUPLICATION</span>
+      </div>
+      <div class="decision-row">
+        <div class="decision-num">2</div>
+        <div class="decision-content">
+          <div class="decision-title">Differentiated age treatment with age_status column</div>
+          <div class="decision-body">
+            A VARCHAR column age_status captures the semantic nature of each age value,
+            while the INT column age holds the numeric value or NULL.
+          </div>
+          <div class="decision-rule">P001 (27)      → age=27,   age_status='valid'
+P002 (null)    → age=NULL, age_status='unknown'
+P003 (0)       → age=NULL, age_status='invalid'
+P004 ("adulto")→ age=NULL, age_status='non_numeric'
+P005 (absent)  → age=NULL, age_status='not_provided'</div>
+        </div>
+        <span class="tag">TYPE SAFETY</span>
+      </div>
+      <div class="decision-row">
+        <div class="decision-num">3</div>
+        <div class="decision-content">
+          <div class="decision-title">Separation of "lugar" into venues table</div>
+          <div class="decision-body">
+            Split at the first comma: left side is the venue name, right side is the city.
+            A dedicated venues table normalizes this and avoids repeating location data per event.
+          </div>
+          <div class="decision-rule">lugar.indexOf(',') → name = left side, city = right side
+Venues deduplicated by normalized name key (lowercase)</div>
+        </div>
+        <span class="tag">NORMALIZATION</span>
+      </div>
+      <div class="decision-row">
+        <div class="decision-num">4</div>
+        <div class="decision-content">
+          <div class="decision-title">Bridge table event_bands for M:N events-bands</div>
+          <div class="decision-body">
+            Each entry in the bandas array of a toque generates one row in event_bands
+            with a composite primary key (event_id, band_id).
+          </div>
+          <div class="decision-rule">PK: (event_id, band_id) — FK to events and bands</div>
+        </div>
+        <span class="tag">BRIDGE TABLE</span>
+      </div>
+      <div class="decision-row">
+        <div class="decision-num">5</div>
+        <div class="decision-content">
+          <div class="decision-title">Bridge table attendances for M:N persons-events</div>
+          <div class="decision-body">
+            Asistencia records become rows in the attendances table using original IDs
+            AS001–AS005 as primary keys.
+          </div>
+          <div class="decision-rule">PK: attendance_id — FK to persons and events</div>
+        </div>
+        <span class="tag">BRIDGE TABLE</span>
+      </div>
+      <div class="decision-row">
+        <div class="decision-num">6</div>
+        <div class="decision-content">
+          <div class="decision-title">Total schema: 6 tables</div>
+          <div class="decision-body">
+            bands, venues, events, event_bands, persons, attendances.
+            Four entity tables and two bridge tables for the M:N relationships.
+          </div>
+          <div class="decision-rule">4 entity tables + 2 bridge tables = 6 total</div>
+        </div>
+        <span class="tag">SCHEMA DESIGN</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <section id="schema">
+    <div class="section-header">
+      <span class="section-number">04</span>
+      <h2 class="section-title">MySQL <span>Schema</span></h2>
+    </div>
+    <div class="schema-grid">
+      <div class="table-card">
+        <div class="table-card-header">
+          <span class="table-name">bands</span>
+          <span class="table-badge">ENTITY</span>
+        </div>
+        <div class="table-fields">
+          <div class="field-row"><span class="field-name"><span class="field-pk">PK</span> band_id</span><span class="field-type">VARCHAR(10)</span></div>
+          <div class="field-row"><span class="field-name">name</span><span class="field-type">VARCHAR(100)</span></div>
+          <div class="field-row"><span class="field-name">founded_year</span><span class="field-type">INT</span></div>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-card-header">
+          <span class="table-name">venues</span>
+          <span class="table-badge">ENTITY</span>
+        </div>
+        <div class="table-fields">
+          <div class="field-row"><span class="field-name"><span class="field-pk">PK</span> venue_id</span><span class="field-type">INT AUTO_INCREMENT</span></div>
+          <div class="field-row"><span class="field-name">name</span><span class="field-type">VARCHAR(150)</span></div>
+          <div class="field-row"><span class="field-name">city</span><span class="field-type">VARCHAR(100)</span></div>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-card-header">
+          <span class="table-name">events</span>
+          <span class="table-badge">ENTITY</span>
+        </div>
+        <div class="table-fields">
+          <div class="field-row"><span class="field-name"><span class="field-pk">PK</span> event_id</span><span class="field-type">VARCHAR(10)</span></div>
+          <div class="field-row"><span class="field-name">name</span><span class="field-type">VARCHAR(150)</span></div>
+          <div class="field-row"><span class="field-name">date</span><span class="field-type">DATE</span></div>
+          <div class="field-row"><span class="field-name"><span class="field-fk">FK</span> venue_id</span><span class="field-type">INT</span></div>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-card-header">
+          <span class="table-name">event_bands</span>
+          <span class="table-badge bridge">BRIDGE</span>
+        </div>
+        <div class="table-fields">
+          <div class="field-row"><span class="field-name"><span class="field-pk">PK</span><span class="field-fk">FK</span> event_id</span><span class="field-type">VARCHAR(10)</span></div>
+          <div class="field-row"><span class="field-name"><span class="field-pk">PK</span><span class="field-fk">FK</span> band_id</span><span class="field-type">VARCHAR(10)</span></div>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-card-header">
+          <span class="table-name">persons</span>
+          <span class="table-badge">ENTITY</span>
+        </div>
+        <div class="table-fields">
+          <div class="field-row"><span class="field-name"><span class="field-pk">PK</span> person_id</span><span class="field-type">VARCHAR(10)</span></div>
+          <div class="field-row"><span class="field-name">full_name</span><span class="field-type">VARCHAR(150)</span></div>
+          <div class="field-row"><span class="field-name">id_number</span><span class="field-type">VARCHAR(20)</span></div>
+          <div class="field-row"><span class="field-name">age</span><span class="field-type">INT NULL</span></div>
+          <div class="field-row"><span class="field-name">age_status</span><span class="field-type">VARCHAR(20)</span></div>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-card-header">
+          <span class="table-name">attendances</span>
+          <span class="table-badge bridge">BRIDGE</span>
+        </div>
+        <div class="table-fields">
+          <div class="field-row"><span class="field-name"><span class="field-pk">PK</span> attendance_id</span><span class="field-type">VARCHAR(10)</span></div>
+          <div class="field-row"><span class="field-name"><span class="field-fk">FK</span> person_id</span><span class="field-type">VARCHAR(10)</span></div>
+          <div class="field-row"><span class="field-name"><span class="field-fk">FK</span> event_id</span><span class="field-type">VARCHAR(10)</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <section id="firestore">
+    <div class="section-header">
+      <span class="section-number">05</span>
+      <h2 class="section-title">Firestore <span>rawData</span></h2>
+    </div>
+    <div class="firestore-section">
+      <div class="firestore-controls">
+        <button class="btn-primary" id="loadFirestoreBtn">Load from Firestore</button>
+        <span class="firestore-count" id="firestoreCount"></span>
+      </div>
+      <div class="firestore-grid" id="firestoreGrid">
+        <div class="db-status">Click "Load from Firestore" to fetch the rawData collection.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <section id="mysql">
+    <div class="section-header">
+      <span class="section-number">06</span>
+      <h2 class="section-title">MySQL <span>Tables</span></h2>
+    </div>
+    <div class="db-viewer">
+      <div class="db-table-section">
+        <div class="db-table-label">
+          <span class="db-table-name">bands</span>
+          <button class="db-load-btn" data-table="bands">LOAD</button>
+        </div>
+        <div class="db-result" id="result-bands"><div class="db-status">Click LOAD to query this table.</div></div>
+      </div>
+      <div class="db-table-section">
+        <div class="db-table-label">
+          <span class="db-table-name">venues</span>
+          <button class="db-load-btn" data-table="venues">LOAD</button>
+        </div>
+        <div class="db-result" id="result-venues"><div class="db-status">Click LOAD to query this table.</div></div>
+      </div>
+      <div class="db-table-section">
+        <div class="db-table-label">
+          <span class="db-table-name">events</span>
+          <button class="db-load-btn" data-table="events">LOAD</button>
+        </div>
+        <div class="db-result" id="result-events"><div class="db-status">Click LOAD to query this table.</div></div>
+      </div>
+      <div class="db-table-section">
+        <div class="db-table-label">
+          <span class="db-table-name">event_bands</span>
+          <button class="db-load-btn" data-table="event-bands">LOAD</button>
+        </div>
+        <div class="db-result" id="result-event-bands"><div class="db-status">Click LOAD to query this table.</div></div>
+      </div>
+      <div class="db-table-section">
+        <div class="db-table-label">
+          <span class="db-table-name">persons</span>
+          <button class="db-load-btn" data-table="persons">LOAD</button>
+        </div>
+        <div class="db-result" id="result-persons"><div class="db-status">Click LOAD to query this table.</div></div>
+      </div>
+      <div class="db-table-section">
+        <div class="db-table-label">
+          <span class="db-table-name">attendances</span>
+          <button class="db-load-btn" data-table="attendances">LOAD</button>
+        </div>
+        <div class="db-result" id="result-attendances"><div class="db-status">Click LOAD to query this table.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <section id="diagrams">
+    <div class="section-header">
+      <span class="section-number">07</span>
+      <h2 class="section-title">ER <span>Diagrams</span></h2>
+    </div>
+    <div class="diagrams-grid">
+      <div class="diagram-card">
+        <div class="diagram-img-wrap">
+          <img src="/diagrams/DiagramaER.png" alt="ER Diagram" onerror="this.parentElement.innerHTML='<div class=\'diagram-img-placeholder\'>DiagramaER.png<br><br>Place your ER diagram in<br>/diagrams/DiagramaER.png</div>'" />
+        </div>
+        <div class="diagram-footer">
+          <span class="diagram-label">Entity-Relationship Diagram</span>
+          <span class="diagram-type">MySQL Workbench</span>
+        </div>
+      </div>
+      <div class="diagram-card">
+        <div class="diagram-img-wrap">
+          <img src="/diagrams/SelectFromBands.png" alt="SELECT bands" onerror="this.parentElement.innerHTML='<div class=\'diagram-img-placeholder\'>SelectFromBands.png<br><br>Place your MySQL capture in<br>/diagrams/SelectFromBands.png</div>'" />
+        </div>
+        <div class="diagram-footer">
+          <span class="diagram-label">SELECT * FROM bands</span>
+          <span class="diagram-type">MySQL Workbench</span>
+        </div>
+      </div>
+      <div class="diagram-card">
+        <div class="diagram-img-wrap">
+          <img src="/diagrams/SelectFromVenues.png" alt="SELECT venues" onerror="this.parentElement.innerHTML='<div class=\'diagram-img-placeholder\'>SelectFromVenues.png<br><br>Place your MySQL capture in<br>/diagrams/SelectFromVenues.png</div>'" />
+        </div>
+        <div class="diagram-footer">
+          <span class="diagram-label">SELECT * FROM venues</span>
+          <span class="diagram-type">MySQL Workbench</span>
+        </div>
+      </div>
+      <div class="diagram-card">
+        <div class="diagram-img-wrap">
+          <img src="/diagrams/SelectFromEvents.png" alt="SELECT events" onerror="this.parentElement.innerHTML='<div class=\'diagram-img-placeholder\'>SelectFromEvents.png<br><br>Place your MySQL capture in<br>/diagrams/SelectFromEvents.png</div>'" />
+        </div>
+        <div class="diagram-footer">
+          <span class="diagram-label">SELECT * FROM events</span>
+          <span class="diagram-type">MySQL Workbench</span>
+        </div>
+      </div>
+      <div class="diagram-card">
+        <div class="diagram-img-wrap">
+          <img src="/diagrams/SelectFromEventBands.png" alt="SELECT event_bands" onerror="this.parentElement.innerHTML='<div class=\'diagram-img-placeholder\'>SelectFromEventBands.png<br><br>Place your MySQL capture in<br>/diagrams/SelectFromEventBands.png</div>'" />
+        </div>
+        <div class="diagram-footer">
+          <span class="diagram-label">SELECT * FROM event_bands</span>
+          <span class="diagram-type">MySQL Workbench</span>
+        </div>
+      </div>
+      <div class="diagram-card">
+        <div class="diagram-img-wrap">
+          <img src="/diagrams/SelectFromPersons.png" alt="SELECT persons" onerror="this.parentElement.innerHTML='<div class=\'diagram-img-placeholder\'>SelectFromPersons.png<br><br>Place your MySQL capture in<br>/diagrams/SelectFromPersons.png</div>'" />
+        </div>
+        <div class="diagram-footer">
+          <span class="diagram-label">SELECT * FROM persons</span>
+          <span class="diagram-type">MySQL Workbench</span>
+        </div>
+      </div>
+      <div class="diagram-card">
+        <div class="diagram-img-wrap">
+          <img src="/diagrams/SelectFromAttendances.png" alt="SELECT attendances" onerror="this.parentElement.innerHTML='<div class=\'diagram-img-placeholder\'>SelectFromAttendances.png<br><br>Place your MySQL capture in<br>/diagrams/SelectFromAttendances.png</div>'" />
+        </div>
+        <div class="diagram-footer">
+          <span class="diagram-label">SELECT * FROM attendances</span>
+          <span class="diagram-type">MySQL Workbench</span>
+        </div>
+      </div>
+      <div class="diagram-card">
+        <div class="diagram-img-wrap">
+          <img src="/diagrams/CapturaFireBase.png" alt="Captura Firebase" onerror="this.parentElement.innerHTML='<div class=\'diagram-img-placeholder\'>CapturaFireBase.png<br><br>Place your capture in<br>/diagrams/CapturaFireBase.png</div>'" />
+        </div>
+        <div class="diagram-footer">
+          <span class="diagram-label">Base de Datos NoSQL</span>
+          <span class="diagram-type">Firebase</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span class="footer-brand">ETL — ROCK EVENTS</span>
+    <div class="footer-meta">
+      Parcial Práctico — Análisis de Datos ETL<br>
+      Universidad San Buenaventura · Facultad de Ingeniería
+    </div>
+  </footer>
+
+  <script src="./js/main.js"></script>
+</body>
+</html>

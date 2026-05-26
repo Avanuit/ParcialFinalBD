@@ -1,0 +1,137 @@
+DECISIONES DE DISEÑO — PARCIAL FINAL
+Dataset C: Toques de rock locales (bares, salas, eventos underground)
+
+1. HALLAZGOS SOBRE CALIDAD E INCONSISTENCIAS DE LOS DATOS
+
+HALLAZGO 1 — DUPLICADOS DE BANDA POR CAPITALIZACIÓN
+  Registros afectados: B001, B002, B003
+  La misma banda "Los Suziox" aparece tres veces con variantes de escritura:
+    - B001: "Los Suziox"       (capitalización correcta)
+    - B002: "LOS SUZIOX"      (todo en mayusculas)
+    - B003: "los suziox"      (todo en minusculas)
+  Las tres comparten año_fundacion: 2002, confirmando que son la misma entidad.
+  Adicionalmente, las tres variantes aparecen dentro del campo bandas
+  de los toques: TQ001 usa "Los Suziox", TQ002 usa "LOS SUZIOX",
+  TQ003 usa "los suziox".
+
+HALLAZGO 2 — CAMPO "edad" CON CINCO TIPOS DISTINTOS
+  Registros afectados: P001, P002, P003, P004, P005
+    - P001: edad = 27          → numero entero positivo valido
+    - P002: edad = null        → valor nulo expl icito
+    - P003: edad = 0           → cero, semanticamente invalido para una persona
+    - P004: edad = "adulto"    → cadena de texto, tipo incorrecto
+    - P005: sin campo edad     → campo completamente ausente del documento
+  Cada caso representa una situación diferente y requiere tratamiento distinto.
+
+HALLAZGO 3 — CAMPO MULTIVALUADO "bandas" EN DOCUMENTOS DE TIPO "toque"
+  Registros afectados: TQ001, TQ002, TQ003, TQ004
+  El campo bandas es un array de strings. MySQL no soporta campos
+  multivaluados en una celda de forma normalizada. Esta estructura
+  implica una relación M:N entre eventos y bandas que debe modelarse
+  con una tabla puente (event_bands).
+
+HALLAZGO 4 — CAMPO "lugar" MEZCLA VENUE Y CIUDAD EN UN SOLO STRING
+  Registros afectados: TQ001, TQ002, TQ003, TQ004
+  Ejemplos:
+    - "Matik-Matik, Chapinero, Bogota"
+    - "Bar Latino, Bogota"
+    - "Plaza de Bol ivar, Ch ia"
+    - "Teatrón, Bogota"
+  El nombre del venue y la ciudad estan concatenados con coma. Esto
+  impide filtrar o agrupar por ciudad o venue de forma independiente
+  en una base de datos relacional.
+
+HALLAZGO 5 — HETEROGENEIDAD DE TIPOS EN UNA SOLA COLECCIÓN
+  El dataset mezcla cuatro tipos de entidades en un unico arreglo:
+  toque (4 registros), banda (6 registros), persona (5 registros),
+  asistencia (5 registros). El campo "tipo" actua como discriminador.
+  En un modelo relacional esto debe descomponerse en tablas separadas.
+
+HALLAZGO 6 — RELACIÓN M:N IMPL iCITA ENTRE PERSONAS Y TOQUES
+  Los documentos de tipo "asistencia" modelan una relación M:N:
+    - P001 asiste a TQ001 (AS001) y a TQ003 (AS003)
+    - P002 asiste a TQ001 (AS002)
+    - P003 asiste a TQ002 (AS004)
+    - P004 asiste a TQ004 (AS005)
+  Esta relación requiere una tabla puente (attendances).
+
+ 
+2. DECISIONES DE DISEÑO
+ 
+
+DECISIÓN 1 — CONSOLIDACIÓN DE ALIAS DE "Los Suziox"
+  B001 se conserva como registro canónico con nombre "Los Suziox".
+  B002 y B003 se descartan en la carga a MySQL ya que representan
+  la misma entidad del mundo real. El criterio de deduplicación es
+  la normalización del nombre a minusculas antes de comparar.
+  En los event_bands, cualquier referencia a las tres variantes
+  se resuelve al band_id B001.
+
+DECISIÓN 2 — TRATAMIENTO DIFERENCIADO DEL CAMPO "edad"
+  Se añade una columna age_status de tipo VARCHAR para registrar
+  el estado semantico del valor de edad, junto con la columna age
+  de tipo INT que almacena el valor numérico o NULL:
+    - P001 (edad = 27):       age = 27,   age_status = 'valid'
+    - P002 (edad = null):     age = NULL, age_status = 'unknown'
+    - P003 (edad = 0):        age = NULL, age_status = 'invalid'
+    - P004 (edad = "adulto"): age = NULL, age_status = 'non_numeric'
+    - P005 (sin campo):       age = NULL, age_status = 'not_provided'
+  Esta distinción permite conservar información sobre la naturaleza
+  del dato faltante sin mezclar tipos en una sola columna.
+
+DECISIÓN 3 — SEPARACIÓN DEL CAMPO "lugar" EN DOS ATRIBUTOS
+  Se divide el campo lugar por la primera coma. La parte izquierda
+  es el nombre del venue; el resto es la ciudad. Se crea una tabla
+  venues independiente para normalizar esta información y evitar
+  repetir el nombre del venue en cada evento.
+
+DECISIÓN 4 — TABLA PUENTE event_bands
+  Para resolver el array multivaluado bandas de cada toque, se crea
+  la tabla event_bands con clave primaria compuesta (event_id, band_id),
+  referenciando a events y bands mediante Foreign Keys.
+
+DECISIÓN 5 — TABLA PUENTE attendances
+  Para modelar la relación M:N entre personas y eventos, se crea la
+  tabla attendances usando los IDs originales del dataset (AS001-AS005)
+  como clave primaria.
+
+DECISIÓN 6 — TOTAL DE TABLAS EN MYSQL: 6
+  bands, venues, events, event_bands, persons, attendances.
+  Justificación del conteo: una entidad principal por cada tipo
+  de dato real (banda, lugar, evento, persona) mas dos tablas puente
+  para las relaciones M:N (evento-banda y persona-evento).
+
+ 
+3. REGLAS DE TRANSFORMACIÓN APLICADAS EN EL ETL
+ 
+
+REGLA 1 — Canonicalización de bandas
+  Convertir el nombre a minusculas y buscar en el mapa canónico.
+  Si coincide, usar el band_id y nombre canónico correspondiente.
+  Variantes mapeadas:
+    "los suziox"         → band_id B001, nombre "Los Suziox"
+    "diamante eléctrico" → band_id B004, nombre "Diamante Eléctrico"
+    "los petitfellas"    → band_id B005, nombre "Los Petitfellas"
+    "superlitio"         → band_id B006, nombre "Superlitio"
+
+REGLA 2 — Resolución del campo edad
+  Usar Object.prototype.hasOwnProperty para detectar campo ausente.
+  Verificar null, tipo string y valor cero antes de aceptar el numero.
+
+REGLA 3 — Separación de venue
+  Split por  indice de la primera coma en el string de lugar.
+  Si no hay coma, ciudad = 'Unknown'.
+
+REGLA 4 — Deduplicación de venues
+  Normalizar el nombre del venue a minusculas como clave de un Map.
+  El primer venue encontrado con ese nombre obtiene el venue_id
+  generado por MySQL AUTO_INCREMENT y todos los eventos que compartan
+  el mismo venue reutilizan ese ID.
+
+REGLA 5 — Inserción idempotente
+  Todas las inserciones en MySQL usan INSERT IGNORE para evitar
+  errores en ejecuciones repetidas del ETL.
+
+REGLA 6 — Registros de tipo no reconocido
+  Cualquier documento cuyo campo tipo no sea toque, banda, persona
+  o asistencia se ignora sin lanzar error.
